@@ -1,4 +1,4 @@
-# Gate Following Calculator
+# Gate Copy Trading Helper
 
 通过油猴脚本增强 Gate 交易所跟单页面，为后续的仓位、收益和风险计算功能提供基础。
 

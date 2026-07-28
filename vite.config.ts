@@ -6,11 +6,12 @@ export default defineConfig({
     monkey({
       entry: 'src/main.ts',
       userscript: {
-        'name': 'Gate Following Calculator',
-        'namespace': 'https://github.com/gate-following-calc',
+        'name': 'Gate Copy Trading Helper',
+        'namespace': 'https://github.com/huankong233/gateCopyTradingHelper',
         'version': '0.1.0',
-        'description': 'Enhance the Gate copy-trading interface with calculation tools.',
-        'author': 'gate-following-calc contributors',
+        'description':
+          'Enhance the Gate copy-trading interface with calculation tools.',
+        'author': 'huankong233',
         'match': ['https://www.gate.com/*', 'https://www.gate.io/*'],
         'grant': 'none',
         'run-at': 'document-start',
