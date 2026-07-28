@@ -16,7 +16,6 @@
   --gfc-row-hover: #f8fafc;
   --gfc-surface: #ffffff;
   --gfc-text: #1d2939;
-  --gfc-tooltip: #20242c;
 
   width: 100%;
   margin-top: 60px;
@@ -151,7 +150,6 @@
     --gfc-row-hover: #242933;
     --gfc-surface: #181b20;
     --gfc-text: #f2f4f7;
-    --gfc-tooltip: #f2f4f7;
 
     box-shadow: 0 2px 8px rgb(0 0 0 / 28%);
   }
@@ -176,5 +174,4 @@
     content: attr(data-label);
     font-size: 11px;
   }
-
 }

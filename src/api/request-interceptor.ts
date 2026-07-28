@@ -1,15 +1,8 @@
 import type { ApiResponseSnapshot } from '../types'
-import { ACCOUNT_INFO_RESPONSE_EVENT, POSITIONS_RESPONSE_EVENT } from '../constants'
-import { isAccountInfoRequest } from './account'
+import { POSITIONS_RESPONSE_EVENT } from '../constants'
 import { isPositionsRequest } from './positions'
 
-type ResponseKind = 'account' | 'positions'
-type ResponseHandler = (snapshot: ApiResponseSnapshot) => void
-
-interface ApiResponseHandlers {
-  onAccountInfo: ResponseHandler
-  onPositions: ResponseHandler
-}
+type PositionsResponseHandler = (snapshot: ApiResponseSnapshot) => void
 
 function getFetchUrl(input: RequestInfo | URL): string {
   if (input instanceof Request)
@@ -18,42 +11,22 @@ function getFetchUrl(input: RequestInfo | URL): string {
   return input.toString()
 }
 
-function getResponseKind(url: string): ResponseKind | undefined {
-  if (isPositionsRequest(url))
-    return 'positions'
-
-  if (isAccountInfoRequest(url))
-    return 'account'
-}
-
-function emitResponse(
-  kind: ResponseKind,
-  snapshot: ApiResponseSnapshot,
-  handlers: ApiResponseHandlers,
-): void {
-  const eventName = kind === 'positions'
-    ? POSITIONS_RESPONSE_EVENT
-    : ACCOUNT_INFO_RESPONSE_EVENT
-  window.dispatchEvent(new CustomEvent(eventName, {
+function emitResponse(snapshot: ApiResponseSnapshot, handler: PositionsResponseHandler): void {
+  window.dispatchEvent(new CustomEvent(POSITIONS_RESPONSE_EVENT, {
     detail: snapshot,
   }))
-
-  if (kind === 'positions')
-    handlers.onPositions(snapshot)
-  else
-    handlers.onAccountInfo(snapshot)
+  handler(snapshot)
 }
 
-function interceptFetch(handlers: ApiResponseHandlers): void {
+function interceptFetch(handler: PositionsResponseHandler): void {
   const originalFetch = window.fetch.bind(window)
 
   window.fetch = async (...args: Parameters<typeof window.fetch>): Promise<Response> => {
     const response = await originalFetch(...args)
-    const kind = getResponseKind(getFetchUrl(args[0]))
 
-    if (kind) {
+    if (isPositionsRequest(getFetchUrl(args[0]))) {
       void response.clone().text().then((body) => {
-        emitResponse(kind, { body, status: response.status }, handlers)
+        emitResponse({ body, status: response.status }, handler)
       }).catch(() => {})
     }
 
@@ -61,7 +34,7 @@ function interceptFetch(handlers: ApiResponseHandlers): void {
   }
 }
 
-function interceptXmlHttpRequest(handlers: ApiResponseHandlers): void {
+function interceptXmlHttpRequest(handler: PositionsResponseHandler): void {
   const requestUrls = new WeakMap<XMLHttpRequest, string>()
   const originalOpen = XMLHttpRequest.prototype.open as (
     this: XMLHttpRequest,
@@ -89,18 +62,17 @@ function interceptXmlHttpRequest(handlers: ApiResponseHandlers): void {
     this: XMLHttpRequest,
     body?: Document | XMLHttpRequestBodyInit | null,
   ): void {
-    const kind = getResponseKind(requestUrls.get(this) ?? '')
-    if (kind) {
+    if (isPositionsRequest(requestUrls.get(this) ?? '')) {
       this.addEventListener('loadend', () => {
         if (this.responseType === 'json') {
           const responseBody = JSON.stringify(this.response)
           if (responseBody !== undefined)
-            emitResponse(kind, { body: responseBody, status: this.status }, handlers)
+            emitResponse({ body: responseBody, status: this.status }, handler)
           return
         }
 
         if (!this.responseType || this.responseType === 'text')
-          emitResponse(kind, { body: this.responseText, status: this.status }, handlers)
+          emitResponse({ body: this.responseText, status: this.status }, handler)
       }, { once: true })
     }
 
@@ -108,7 +80,7 @@ function interceptXmlHttpRequest(handlers: ApiResponseHandlers): void {
   }
 }
 
-export function installApiInterceptor(handlers: ApiResponseHandlers): void {
-  interceptFetch(handlers)
-  interceptXmlHttpRequest(handlers)
+export function installPositionsInterceptor(handler: PositionsResponseHandler): void {
+  interceptFetch(handler)
+  interceptXmlHttpRequest(handler)
 }

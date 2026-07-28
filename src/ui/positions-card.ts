@@ -1,4 +1,4 @@
-import type { CapturedPositionGroup } from '../types'
+import type { AccountInfo, CapturedPositionGroup } from '../types'
 import { POSITIONS_CARD_ID } from '../constants'
 
 interface MarginSummary {
@@ -9,7 +9,7 @@ interface MarginSummary {
 export interface PositionsCard {
   mount: () => void
   unmount: () => void
-  updateAccountBalance: (balance: number) => void
+  updateAccount: (account: AccountInfo) => void
   updatePositions: (positions: CapturedPositionGroup[]) => void
 }
 
@@ -132,7 +132,7 @@ function createPositionRow(
 }
 
 export function createPositionsCard(): PositionsCard {
-  let accountBalance: number | undefined
+  let account: AccountInfo | undefined
   let card: HTMLElement | undefined
   let capturedPositions: CapturedPositionGroup[] | undefined
   let lastRefreshAt: Date | undefined
@@ -143,12 +143,9 @@ export function createPositionsCard(): PositionsCard {
       = capturedPositions?.reduce((sum, position) => {
         return sum + position.totalMargin
       }, 0) ?? 0
-    // const totalUnrealizedPnl = capturedPositions?.reduce((sum, position) => {
-    //   return sum + position.totalUnrealizedPnl
-    // }, 0) ?? 0
     const marginLevel
-      = accountBalance !== undefined && totalUsedMargin > 0
-        ? (accountBalance / totalUsedMargin) * 100
+      = account !== undefined && totalUsedMargin > 0
+        ? (account.totalEquity / totalUsedMargin) * 100
         : undefined
 
     return { marginLevel, totalUsedMargin }
@@ -259,15 +256,15 @@ export function createPositionsCard(): PositionsCard {
       render()
     },
     unmount: () => {
-      accountBalance = undefined
+      account = undefined
       card?.remove()
       card = undefined
       capturedPositions = undefined
       lastRefreshAt = undefined
       stopRefreshClock()
     },
-    updateAccountBalance: (balance) => {
-      accountBalance = balance
+    updateAccount: (nextAccount) => {
+      account = nextAccount
       markRefreshed()
       render()
     },

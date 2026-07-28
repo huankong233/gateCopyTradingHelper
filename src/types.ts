@@ -1,3 +1,11 @@
+export interface AccountInfo {
+  totalEquity: number
+  totalFollowAmount: number
+  totalRealizedPnl: number
+  totalShareProfit: number
+  totalUnrealizedPnl: number
+}
+
 export interface CapturedPositionGroup {
   direction: string
   leverage: string
@@ -5,7 +13,6 @@ export interface CapturedPositionGroup {
   pricedSize: number
   totalMargin: number
   totalSize: number
-  totalUnrealizedPnl: number
   totalValue: number
   weightedEntryPrice: number
 }

@@ -58,7 +58,6 @@ export function parsePositionGroups(body: string): CapturedPositionGroup[] | und
           pricedSize: 0,
           totalMargin: 0,
           totalSize: 0,
-          totalUnrealizedPnl: 0,
           totalValue: 0,
           weightedEntryPrice: 0,
         }
@@ -68,7 +67,6 @@ export function parsePositionGroups(body: string): CapturedPositionGroup[] | und
       const size = parseFiniteNumber(position.size)
       const value = parseFiniteNumber(position.value)
       const margin = parseFiniteNumber(position.margin)
-      const unrealizedPnl = parseFiniteNumber(position.unrealized_pnl)
       const entryPrice = parseFiniteNumber(position.entry_price)
 
       if (size !== undefined)
@@ -79,9 +77,6 @@ export function parsePositionGroups(body: string): CapturedPositionGroup[] | und
 
       if (margin !== undefined)
         group.totalMargin += margin
-
-      if (unrealizedPnl !== undefined)
-        group.totalUnrealizedPnl += unrealizedPnl
 
       if (size !== undefined && entryPrice !== undefined) {
         group.pricedSize += size
