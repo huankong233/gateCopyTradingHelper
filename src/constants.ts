@@ -1,0 +1,5 @@
+export const ACCOUNT_INFO_ENDPOINT = '/apiw/v2/copy_tradfi/follower/follow/info'
+export const ACCOUNT_INFO_RESPONSE_EVENT = 'gfc:account-info-response'
+export const POSITIONS_ENDPOINT = '/apiw/v2/copy_tradfi/follower/follow/positions'
+export const POSITIONS_RESPONSE_EVENT = 'gfc:positions-response'
+export const POSITIONS_CARD_ID = 'gate-following-calc-card'
