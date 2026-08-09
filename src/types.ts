@@ -15,4 +15,8 @@ export interface CapturedPositionGroup {
   totalSize: number
   totalValue: number
   weightedEntryPrice: number
+  sizeUnit: string
+  markPrice?: number
+  unrealisedPnl?: number
+  profitRate?: number
 }

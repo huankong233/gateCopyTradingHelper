@@ -16,7 +16,10 @@
   --gcth-row-hover: #f8fafc;
   --gcth-surface: #ffffff;
   --gcth-text: #1d2939;
+  --gcth-profit: #00875a;
+  --gcth-loss: #d92d20;
 
+  position: relative;
   width: 100%;
   margin-top: 60px;
   overflow: visible;
@@ -26,6 +29,11 @@
   box-shadow: 0 2px 8px rgb(16 24 40 / 6%);
   color: var(--gcth-text);
   font-family: Inter, system-ui, sans-serif;
+}
+
+#gate-copy-trading-helper-card[data-gcth-pnl-color='red-up'] {
+  --gcth-profit: #d92d20;
+  --gcth-loss: #00875a;
 }
 
 .gcth-card-header {
@@ -52,6 +60,65 @@
   white-space: nowrap;
 }
 
+.gcth-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gcth-settings-toggle {
+  padding: 2px 8px;
+  border: 1px solid var(--gcth-border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--gcth-muted);
+  font-size: 11px;
+  line-height: 18px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.gcth-settings-toggle:hover {
+  border-color: var(--gcth-accent);
+  color: var(--gcth-accent);
+}
+
+.gcth-settings-panel {
+  position: absolute;
+  top: 45px;
+  right: 16px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 160px;
+  padding: 12px 14px;
+  border: 1px solid var(--gcth-border);
+  border-radius: 6px;
+  background: var(--gcth-surface);
+  box-shadow: 0 6px 20px rgb(16 24 40 / 12%);
+}
+
+.gcth-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gcth-setting span {
+  color: var(--gcth-muted);
+  font-size: 11px;
+}
+
+.gcth-setting select {
+  padding: 4px 6px;
+  border: 1px solid var(--gcth-border);
+  border-radius: 4px;
+  background: var(--gcth-surface);
+  color: var(--gcth-text);
+  font-size: 12px;
+}
+
 .gcth-position-table {
   overflow: visible;
 }
@@ -66,10 +133,10 @@
 .gcth-position-head,
 .gcth-position-row {
   display: grid;
-  grid-template-columns: minmax(130px, 1fr) minmax(170px, 1.25fr) minmax(
-      120px,
-      0.9fr
-    ) minmax(120px, 0.9fr);
+  grid-template-columns: minmax(120px, 1fr) minmax(130px, 1.1fr) minmax(
+      110px,
+      0.85fr
+    ) minmax(120px, 0.95fr) minmax(120px, 0.9fr);
   align-items: center;
 }
 
@@ -116,6 +183,7 @@
 .gcth-pair strong,
 .gcth-position-value strong,
 .gcth-price strong,
+.gcth-pnl strong,
 .gcth-margin-info strong {
   font-size: 13px;
   font-weight: 600;
@@ -125,6 +193,42 @@
 .gcth-position-value span {
   color: var(--gcth-muted);
   font-size: 11px;
+}
+
+.gcth-price,
+.gcth-pnl {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.gcth-price span,
+.gcth-pnl span {
+  color: var(--gcth-muted);
+  font-size: 11px;
+}
+
+.gcth-price-current {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gcth-pnl--profit,
+.gcth-pnl--profit strong,
+.gcth-price .gcth-pnl--profit,
+.gcth-price-current .gcth-pnl--profit,
+.gcth-pnl .gcth-pnl--profit {
+  color: var(--gcth-profit);
+}
+
+.gcth-pnl--loss,
+.gcth-pnl--loss strong,
+.gcth-price .gcth-pnl--loss,
+.gcth-price-current .gcth-pnl--loss,
+.gcth-pnl .gcth-pnl--loss {
+  color: var(--gcth-loss);
 }
 
 .gcth-margin-info {
@@ -150,8 +254,15 @@
     --gcth-row-hover: #242933;
     --gcth-surface: #181b20;
     --gcth-text: #f2f4f7;
+    --gcth-profit: #12b76a;
+    --gcth-loss: #f97066;
 
     box-shadow: 0 2px 8px rgb(0 0 0 / 28%);
+  }
+
+  #gate-copy-trading-helper-card[data-gcth-pnl-color='red-up'] {
+    --gcth-profit: #f97066;
+    --gcth-loss: #12b76a;
   }
 }
 
@@ -167,6 +278,7 @@
   }
 
   .gcth-price::before,
+  .gcth-pnl::before,
   .gcth-margin-info::before {
     display: block;
     margin-bottom: 3px;

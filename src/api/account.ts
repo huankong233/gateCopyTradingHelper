@@ -1,5 +1,5 @@
 import type { AccountInfo } from '../types'
-import { ACCOUNT_INFO_URL } from '../constants'
+import { FUTURES_STATISTIC_URL, TRADFI_ACCOUNT_INFO_URL } from '../constants'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -13,7 +13,7 @@ function parseFiniteNumber(value: unknown): number | undefined {
   return Number.isFinite(number) ? number : undefined
 }
 
-export function parseAccountInfo(body: string): AccountInfo | undefined {
+export function parseTradfiAccountInfo(body: string): AccountInfo | undefined {
   try {
     const payload: unknown = JSON.parse(body)
     if (!isRecord(payload) || !isRecord(payload.data))
@@ -48,15 +48,61 @@ export function parseAccountInfo(body: string): AccountInfo | undefined {
   }
 }
 
-export async function fetchAccountInfo(): Promise<AccountInfo | undefined> {
+export function parseFuturesAccountInfo(body: string): AccountInfo | undefined {
   try {
-    const response = await window.fetch(ACCOUNT_INFO_URL, {
+    const payload: unknown = JSON.parse(body)
+    if (!isRecord(payload) || !isRecord(payload.data))
+      return undefined
+
+    const totalEquity = parseFiniteNumber(payload.data.total_account_money_pnl)
+    const totalFollowAmount = parseFiniteNumber(payload.data.follow_money)
+    const totalRealizedPnl = parseFiniteNumber(payload.data.total_profit)
+
+    if (
+      totalEquity === undefined
+      || totalFollowAmount === undefined
+      || totalRealizedPnl === undefined
+    ) {
+      return undefined
+    }
+
+    return {
+      totalEquity,
+      totalFollowAmount,
+      totalRealizedPnl,
+      totalShareProfit: 0,
+      totalUnrealizedPnl: 0,
+    }
+  }
+  catch {
+    return undefined
+  }
+}
+
+export async function fetchTradfiAccountInfo(): Promise<AccountInfo | undefined> {
+  try {
+    const response = await window.fetch(TRADFI_ACCOUNT_INFO_URL, {
       credentials: 'include',
     })
     if (!response.ok)
       return undefined
 
-    return parseAccountInfo(await response.text())
+    return parseTradfiAccountInfo(await response.text())
+  }
+  catch {
+    return undefined
+  }
+}
+
+export async function fetchFuturesAccountInfo(): Promise<AccountInfo | undefined> {
+  try {
+    const response = await window.fetch(FUTURES_STATISTIC_URL, {
+      credentials: 'include',
+    })
+    if (!response.ok)
+      return undefined
+
+    return parseFuturesAccountInfo(await response.text())
   }
   catch {
     return undefined
