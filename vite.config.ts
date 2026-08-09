@@ -12,12 +12,15 @@ export default defineConfig({
         'description':
           'Enhance the Gate copy-trading interface with calculation tools.',
         'author': 'huankong233',
+        'icon': 'https://www.gate.com/favicon.ico',
+        'homepage': 'https://github.com/huankong233/gateCopyTradingHelper',
+        'supportURL': 'https://github.com/huankong233/gateCopyTradingHelper/issues',
         'match': ['https://www.gate.com/*', 'https://www.gate.io/*'],
         'grant': 'none',
         'run-at': 'document-start',
       },
       build: {
-        fileName: 'gate-following-calc.user.js',
+        fileName: 'gate-copy-trading-helper.user.js',
       },
     }),
   ],

@@ -63,13 +63,13 @@ function findCardHost():
 function createCardElement(): HTMLElement {
   const element = document.createElement('div')
   element.id = POSITIONS_CARD_ID
-  element.dataset.gfcRoot = ''
+  element.dataset.gcthRoot = ''
   element.innerHTML = `
-    <div class="gfc-card-header">
+    <div class="gcth-card-header">
       <strong>TradFi 仓位概览</strong>
-      <span class="gfc-card-status"></span>
+      <span class="gcth-card-status"></span>
     </div>
-    <div class="gfc-position-table"></div>
+    <div class="gcth-position-table"></div>
   `
   return element
 }
@@ -83,10 +83,10 @@ function createPositionRow(
       ? formatNumber(position.weightedEntryPrice / position.pricedSize, 2, 2)
       : '--'
   const row = document.createElement('div')
-  row.className = 'gfc-position-row'
+  row.className = 'gcth-position-row'
 
   const pairCell = document.createElement('div')
-  pairCell.className = 'gfc-pair'
+  pairCell.className = 'gcth-pair'
   appendText(pairCell, 'strong', position.pair)
   appendText(
     pairCell,
@@ -95,17 +95,17 @@ function createPositionRow(
   )
 
   const valueCell = document.createElement('div')
-  valueCell.className = 'gfc-position-value'
+  valueCell.className = 'gcth-position-value'
   appendText(valueCell, 'strong', `${formatNumber(position.totalSize)} 手`)
   appendText(valueCell, 'span', `${formatNumber(position.totalValue)} USDT`)
 
   const averagePriceCell = document.createElement('div')
-  averagePriceCell.className = 'gfc-price'
+  averagePriceCell.className = 'gcth-price'
   averagePriceCell.dataset.label = '平均开仓价'
   appendText(averagePriceCell, 'strong', averageOpenPrice)
 
   const marginCell = document.createElement('div')
-  marginCell.className = 'gfc-margin-info'
+  marginCell.className = 'gcth-margin-info'
   marginCell.dataset.label = '保证金比例 / 总占用保证金'
   const marginLevel = appendText(
     marginCell,
@@ -114,12 +114,12 @@ function createPositionRow(
       ? '--'
       : `${formatNumber(marginSummary.marginLevel, 2, 2)}%`,
   )
-  marginLevel.className = 'gfc-margin-level'
+  marginLevel.className = 'gcth-margin-level'
   if (
     marginSummary.marginLevel !== undefined
     && marginSummary.marginLevel <= 50
   ) {
-    marginLevel.classList.add('gfc-margin-level--danger')
+    marginLevel.classList.add('gcth-margin-level--danger')
   }
   appendText(
     marginCell,
@@ -152,7 +152,7 @@ export function createPositionsCard(): PositionsCard {
   }
 
   function updateStatus(): void {
-    const status = card?.querySelector<HTMLElement>('.gfc-card-status')
+    const status = card?.querySelector<HTMLElement>('.gcth-card-status')
     if (!status)
       return
 
@@ -181,7 +181,7 @@ export function createPositionsCard(): PositionsCard {
     if (!card)
       return
 
-    const table = card.querySelector<HTMLElement>('.gfc-position-table')
+    const table = card.querySelector<HTMLElement>('.gcth-position-table')
     if (!table)
       return
 
@@ -190,7 +190,7 @@ export function createPositionsCard(): PositionsCard {
 
     if (!capturedPositions) {
       const empty = document.createElement('div')
-      empty.className = 'gfc-empty'
+      empty.className = 'gcth-empty'
       empty.textContent = '正在等待仓位接口返回'
       table.append(empty)
       return
@@ -198,14 +198,14 @@ export function createPositionsCard(): PositionsCard {
 
     if (capturedPositions.length === 0) {
       const empty = document.createElement('div')
-      empty.className = 'gfc-empty'
+      empty.className = 'gcth-empty'
       empty.textContent = '暂无持仓'
       table.append(empty)
       return
     }
 
     const head = document.createElement('div')
-    head.className = 'gfc-position-head'
+    head.className = 'gcth-position-head'
     head.ariaHidden = 'true'
     for (const label of [
       '交易对 / 杠杆',

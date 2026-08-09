@@ -21,7 +21,7 @@ pnpm dev
 - `pnpm typecheck`：执行 TypeScript 类型检查
 - `pnpm check`：依次执行 lint、类型检查和构建
 
-生产构建产物位于 `dist/gate-following-calc.user.js`。
+生产构建产物位于 `dist/gate-copy-trading-helper.user.js`。
 
 ## 目录
 
