@@ -1,5 +1,5 @@
 import type { CapturedPositionGroup } from '../types'
-import { POSITIONS_ENDPOINT } from '../constants'
+import { POSITIONS_URL } from '../constants'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -18,15 +18,6 @@ function toText(value: unknown): string {
     return value.trim()
 
   return typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
-}
-
-export function isPositionsRequest(url: string): boolean {
-  try {
-    return new URL(url, window.location.href).pathname === POSITIONS_ENDPOINT
-  }
-  catch {
-    return false
-  }
 }
 
 export function parsePositionGroups(body: string): CapturedPositionGroup[] | undefined {
@@ -85,6 +76,21 @@ export function parsePositionGroups(body: string): CapturedPositionGroup[] | und
     }
 
     return [...groups.values()]
+  }
+  catch {
+    return undefined
+  }
+}
+
+export async function fetchPositions(): Promise<CapturedPositionGroup[] | undefined> {
+  try {
+    const response = await window.fetch(POSITIONS_URL, {
+      credentials: 'include',
+    })
+    if (!response.ok)
+      return undefined
+
+    return parsePositionGroups(await response.text())
   }
   catch {
     return undefined

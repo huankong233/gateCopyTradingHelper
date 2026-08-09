@@ -16,8 +16,3 @@ export interface CapturedPositionGroup {
   totalValue: number
   weightedEntryPrice: number
 }
-
-export interface ApiResponseSnapshot {
-  body: string
-  status: number
-}
