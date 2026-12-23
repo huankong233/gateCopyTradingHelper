@@ -1,6 +1,6 @@
 import type { AccountInfo, CapturedPositionGroup } from '../types'
 
-// Gate reserves 0.075% for closing USDT futures when no position-specific fee is available.
+// Shared estimate when the response contains neither a closing fee nor a fee rate.
 export const DEFAULT_CLOSE_FEE_RATE = 0.00075
 
 export function parseFiniteNumber(value: unknown): number | undefined {
@@ -41,17 +41,17 @@ export function calculatePositionMargin(value: number | undefined, leverage: num
   return initial + closingValue * feeRate
 }
 
-export function getFuturesMarginSummary(positions: CapturedPositionGroup[], account?: AccountInfo) {
+export function getMarginSummary(positions: CapturedPositionGroup[], account?: AccountInfo) {
   const totalUsedMargin = positions.reduce<number | undefined>((sum, p) => addAmounts(sum, p.totalMargin), 0)
-  const reportedRate = positions[0]?.sharedMaintenanceRate
+  const reportedRate = account?.maintenanceRate ?? positions[0]?.sharedMaintenanceRate
   const estimatedBalance = account?.totalMarginBalance === undefined && reportedRate !== undefined
   const balance = estimatedBalance ? account?.totalEquity : account?.totalMarginBalance
   const maintenance = account?.totalMaintenanceMargin === undefined
     ? positions.reduce<number | undefined>((sum, p) => addAmounts(sum, p.maintenanceMargin), 0)
     : account.totalMaintenanceMargin
 
-  // The copy endpoint only reports a common account ratio for USDT cross positions.
-  const estimatedMaintenance = maintenance === undefined && reportedRate !== undefined && balance !== undefined && balance > 0
+  // Some responses provide only the account ratio, not a currency breakdown.
+  const estimatedMaintenance = maintenance === undefined && reportedRate !== undefined && reportedRate > 0 && balance !== undefined && balance > 0
   const totalMaintenanceMargin = estimatedMaintenance ? balance / reportedRate : maintenance ?? undefined
   const rate = maintenance === undefined
     ? reportedRate

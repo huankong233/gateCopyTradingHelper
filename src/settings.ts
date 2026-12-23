@@ -1,5 +1,5 @@
 export type PnlColorMode = 'green-up' | 'red-up'
-export type PositionDisplay = 'value' | 'quantity' | 'both'
+export type PositionDisplay = 'value' | 'quantity'
 
 const POSITION_DISPLAY_STORAGE_KEY = 'gcth:futures-position-display'
 export const PNL_COLOR_STORAGE_KEY = 'gcth:pnl-color-mode'
@@ -32,8 +32,7 @@ export function savePnlColorMode(mode: PnlColorMode): void {
 }
 
 export function loadPositionDisplay(): PositionDisplay {
-  const mode = readStorage(POSITION_DISPLAY_STORAGE_KEY)
-  return mode === 'quantity' || mode === 'both' ? mode : 'value'
+  return readStorage(POSITION_DISPLAY_STORAGE_KEY) === 'quantity' ? 'quantity' : 'value'
 }
 
 export function savePositionDisplay(mode: PositionDisplay): void {

@@ -1,6 +1,6 @@
 import type { PnlColorMode, PositionDisplay } from '../settings'
 import type { AccountInfo, CapturedPositionGroup } from '../types'
-import { DEFAULT_CLOSE_FEE_RATE, getFuturesMarginSummary } from '../api/margin'
+import { DEFAULT_CLOSE_FEE_RATE, getMarginSummary } from '../api/margin'
 import { POSITIONS_CARD_ID } from '../constants'
 import { getCopyTradingVariant } from '../routes'
 import {
@@ -17,12 +17,7 @@ interface PositionsCardOptions {
   onRefreshIntervalChange?: (interval: number) => void
 }
 
-interface TradfiMarginSummary {
-  marginLevel?: number
-  totalUsedMargin: number
-}
-
-const positionLabels = { value: '仓位价值', quantity: '数量', both: '仓位价值 / 数量' }
+const positionLabels = { value: '仓位价值 / 数量', quantity: '数量 / 仓位价值' }
 
 export interface PositionsCard {
   mount: () => void
@@ -125,17 +120,13 @@ function createCardElement(futures: boolean): HTMLElement {
       </div>
     </div>
     <div class="gcth-settings-panel" hidden>
-      ${futures
-        ? `
       <label class="gcth-setting">
-        <span>仓位显示</span>
+        <span>仓位显示顺序</span>
         <select class="gcth-setting-position">
-          <option value="value">仓位价值</option>
-          <option value="quantity">数量</option>
-          <option value="both">同时显示</option>
+          <option value="value">${positionLabels.value}</option>
+          <option value="quantity">${positionLabels.quantity}</option>
         </select>
-      </label>`
-        : ''}
+      </label>
       <label class="gcth-setting">
         <span>涨跌颜色</span>
         <select class="gcth-setting-color">
@@ -157,8 +148,8 @@ function formatMargin(amount: number | undefined, estimated = false): string {
   return amount === undefined ? '--' : `${estimated ? '≈ ' : ''}${formatNumber(amount, 2, 2)} USDT`
 }
 
-function createFuturesSummary(positions: CapturedPositionGroup[], account?: AccountInfo): HTMLElement {
-  const { balance, totalUsedMargin, totalMaintenanceMargin, rate, estimatedBalance, estimatedMaintenance } = getFuturesMarginSummary(positions, account)
+function createMarginSummary(positions: CapturedPositionGroup[], account?: AccountInfo): HTMLElement {
+  const { balance, totalUsedMargin, totalMaintenanceMargin, rate, estimatedBalance, estimatedMaintenance } = getMarginSummary(positions, account)
   const summary = document.createElement('div')
   summary.className = 'gcth-margin-summary'
   const estimated = positions.some(p => p.estimatedFee)
@@ -184,7 +175,6 @@ function createFuturesSummary(positions: CapturedPositionGroup[], account?: Acco
 function createPositionRow(
   position: CapturedPositionGroup,
   display: PositionDisplay,
-  marginSummary?: TradfiMarginSummary,
 ): HTMLElement {
   const averageOpenPriceValue = position.pricedSize > 0
     ? position.weightedEntryPrice / position.pricedSize
@@ -208,16 +198,9 @@ function createPositionRow(
   valueCell.className = 'gcth-position-value'
   const size = `${formatNumber(position.totalSize)} ${position.sizeUnit}`
   const value = position.totalValue === undefined ? '--' : `${formatNumber(position.totalValue)} USDT`
-  valueCell.dataset.label = marginSummary ? '数量 / 仓位价值' : positionLabels[display]
-  if (marginSummary) {
-    appendText(valueCell, 'strong', size)
-    appendText(valueCell, 'span', value)
-  }
-  else {
-    appendText(valueCell, 'strong', display === 'quantity' ? size : value)
-    if (display === 'both')
-      appendText(valueCell, 'span', size)
-  }
+  valueCell.dataset.label = positionLabels[display]
+  appendText(valueCell, 'strong', display === 'quantity' ? size : value)
+  appendText(valueCell, 'span', display === 'quantity' ? value : size)
 
   const averagePriceCell = document.createElement('div')
   averagePriceCell.className = 'gcth-price'
@@ -275,41 +258,13 @@ function createPositionRow(
 
   const marginCell = document.createElement('div')
   marginCell.className = 'gcth-margin-info'
-  if (marginSummary) {
-    renderTradfiMargin(marginCell, marginSummary)
-  }
-  else {
-    marginCell.dataset.label = '仓位保证金'
-    appendText(marginCell, 'strong', formatMargin(position.totalMargin, position.estimatedFee))
-    if (position.estimatedFee)
-      marginCell.title = `仓位价值 ÷ 杠杆 + 预留平仓手续费（按破产价和 ${formatNumber(DEFAULT_CLOSE_FEE_RATE * 100)}% 费率估算）`
-  }
+  marginCell.dataset.label = '仓位保证金'
+  appendText(marginCell, 'strong', formatMargin(position.totalMargin, position.estimatedFee))
+  if (position.estimatedFee)
+    marginCell.title = `仓位价值 ÷ 杠杆 + 预留平仓手续费（按破产价和 ${formatNumber(DEFAULT_CLOSE_FEE_RATE * 100)}% 费率估算）`
 
   row.append(pairCell, valueCell, averagePriceCell, pnlCell, marginCell)
   return row
-}
-
-function renderTradfiMargin(marginCell: HTMLElement, marginSummary: TradfiMarginSummary): void {
-  marginCell.dataset.label = '保证金比例 / 总占用保证金'
-  const marginLevel = appendText(
-    marginCell,
-    'strong',
-    marginSummary.marginLevel === undefined
-      ? '--'
-      : `${formatNumber(marginSummary.marginLevel, 2, 2)}%`,
-  )
-  marginLevel.className = 'gcth-margin-level'
-  if (
-    marginSummary.marginLevel !== undefined
-    && marginSummary.marginLevel <= 50
-  ) {
-    marginLevel.classList.add('gcth-margin-level--danger')
-  }
-  appendText(
-    marginCell,
-    'span',
-    `总占用 ${formatNumber(marginSummary.totalUsedMargin, 2, 2)} USDT`,
-  )
 }
 
 export function createPositionsCard(options: PositionsCardOptions = {}): PositionsCard {
@@ -320,7 +275,6 @@ export function createPositionsCard(options: PositionsCardOptions = {}): Positio
   let lastRefreshAt: Date | undefined
   let refreshTimer: number | undefined
   let pnlColorMode: PnlColorMode = loadPnlColorMode()
-  let futures = false
   let display = loadPositionDisplay()
 
   function setupSettings(): void {
@@ -340,8 +294,7 @@ export function createPositionsCard(options: PositionsCardOptions = {}): Positio
     if (positionSelect) {
       positionSelect.value = display
       positionSelect.addEventListener('change', () => {
-        const mode = positionSelect.value
-        display = mode === 'quantity' || mode === 'both' ? mode : 'value'
+        display = positionSelect.value === 'quantity' ? 'quantity' : 'value'
         savePositionDisplay(display)
         render()
       })
@@ -377,19 +330,6 @@ export function createPositionsCard(options: PositionsCardOptions = {}): Positio
     document.addEventListener('click', () => {
       panel.hidden = true
     })
-  }
-
-  function getTradfiMarginSummary(): TradfiMarginSummary {
-    const totalUsedMargin
-      = capturedPositions?.reduce((sum, position) => {
-        return sum + (position.totalMargin ?? 0)
-      }, 0) ?? 0
-    const marginLevel
-      = account !== undefined && totalUsedMargin > 0
-        ? (account.totalEquity / totalUsedMargin) * 100
-        : undefined
-
-    return { marginLevel, totalUsedMargin }
   }
 
   function updateStatus(): void {
@@ -441,9 +381,7 @@ export function createPositionsCard(options: PositionsCardOptions = {}): Positio
       const empty = document.createElement('div')
       empty.className = 'gcth-empty'
       empty.textContent = '暂无持仓'
-      table.append(empty)
-      if (futures)
-        table.append(createFuturesSummary(capturedPositions, account))
+      table.append(empty, createMarginSummary(capturedPositions, account))
       return
     }
 
@@ -452,20 +390,18 @@ export function createPositionsCard(options: PositionsCardOptions = {}): Positio
     head.ariaHidden = 'true'
     for (const label of [
       '交易对 / 杠杆',
-      futures ? positionLabels[display] : '数量 / 仓位价值',
+      positionLabels[display],
       '平均开仓价 / 当前价格',
       '浮动盈亏',
-      futures ? '仓位保证金' : '保证金比例 / 总占用保证金',
+      '仓位保证金',
     ])
       appendText(head, 'span', label)
     table.append(head)
 
-    const marginSummary = futures ? undefined : getTradfiMarginSummary()
     capturedPositions.forEach((position) => {
-      table.append(createPositionRow(position, display, marginSummary))
+      table.append(createPositionRow(position, display))
     })
-    if (futures)
-      table.append(createFuturesSummary(capturedPositions, account))
+    table.append(createMarginSummary(capturedPositions, account))
   }
 
   function startRefreshClock(): void {
@@ -497,7 +433,7 @@ export function createPositionsCard(options: PositionsCardOptions = {}): Positio
       if (!target)
         return
 
-      futures = getCopyTradingVariant(new URL(window.location.href)) === 'futures'
+      const futures = getCopyTradingVariant(new URL(window.location.href)) === 'futures'
       card = createCardElement(futures)
       target.parent.insertBefore(card, target.before)
       setupSettings()
@@ -512,9 +448,9 @@ export function createPositionsCard(options: PositionsCardOptions = {}): Positio
       stopRefreshClock()
     },
     update: (positions, nextAccount) => {
-      if (!positions && (!nextAccount || getCopyTradingVariant(new URL(window.location.href)) === 'futures'))
+      if (!positions)
         return
-      capturedPositions = positions ?? capturedPositions
+      capturedPositions = positions
       account = nextAccount
       markRefreshed()
       render()

@@ -241,11 +241,6 @@
   gap: 3px;
 }
 
-.gcth-margin-info span {
-  color: var(--gcth-muted);
-  font-size: 11px;
-}
-
 .gcth-margin-level--danger {
   color: var(--gcth-danger);
 }

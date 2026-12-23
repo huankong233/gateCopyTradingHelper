@@ -22,6 +22,14 @@ function parseMaintenanceMargin(data: Record<string, unknown>): number | null | 
   return entries.length ? total ?? null : parseFiniteNumber(data.total_maintenance_margin ?? data.total_mm)
 }
 
+function parseAccountMargin(data: Record<string, unknown>) {
+  return {
+    totalMarginBalance: parseFiniteNumber(data.total_margin_balance ?? data.margin_balance),
+    totalMaintenanceMargin: parseMaintenanceMargin(data),
+    maintenanceRate: parseFiniteNumber(data.maintenance_margin_rate),
+  }
+}
+
 export function parseTradfiAccountInfo(body: string): AccountInfo | undefined {
   try {
     const payload: unknown = JSON.parse(body)
@@ -45,6 +53,7 @@ export function parseTradfiAccountInfo(body: string): AccountInfo | undefined {
     }
 
     return {
+      ...parseAccountMargin(payload.data),
       totalEquity,
       totalFollowAmount,
       totalRealizedPnl,
@@ -79,8 +88,7 @@ export function parseFuturesAccountInfo(body: string): AccountInfo | undefined {
       totalEquity,
       totalFollowAmount,
       totalRealizedPnl,
-      totalMarginBalance: parseFiniteNumber(payload.data.total_margin_balance ?? payload.data.margin_balance),
-      totalMaintenanceMargin: parseMaintenanceMargin(payload.data),
+      ...parseAccountMargin(payload.data),
       totalShareProfit: 0,
       totalUnrealizedPnl: 0,
     }

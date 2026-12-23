@@ -13,6 +13,22 @@ function toText(value: unknown): string {
   return typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
 }
 
+function addPositionMargin(group: CapturedPositionGroup, position: Record<string, unknown>, rawValue: unknown): void {
+  const parsedValue = parseFiniteNumber(rawValue)
+  const value = parsedValue === undefined ? undefined : Math.abs(parsedValue)
+  const fee = parseFiniteNumber(position.close_fee ?? position.closing_fee)
+  const feeRate = parseFiniteNumber(position.close_fee_rate)
+  const margin = calculatePositionMargin(value, parseFiniteNumber(group.leverage), group.direction.toLowerCase(), fee, feeRate)
+  const maintenance = parseFiniteNumber(position.maintenance_margin)
+  const settlement = toText(position.settle) || 'USDT'
+  const maintenanceMargin = convertMaintenanceMargin(maintenance, settlement, position.settle_index_price)
+
+  group.totalValue = addAmounts(group.totalValue, value)
+  group.totalMargin = addAmounts(group.totalMargin, margin)
+  group.maintenanceMargin = addAmounts(group.maintenanceMargin, maintenanceMargin)
+  group.estimatedFee ||= margin !== undefined && fee === undefined && feeRate === undefined
+}
+
 export function parseTradfiPositionGroups(body: string): CapturedPositionGroup[] | undefined {
   try {
     const payload: unknown = JSON.parse(body)
@@ -21,13 +37,15 @@ export function parseTradfiPositionGroups(body: string): CapturedPositionGroup[]
 
     const groups = new Map<string, CapturedPositionGroup>()
 
+    const sharedMaintenanceRate = getSharedMaintenanceRate(payload.data.list, 'tradfi')
     for (const position of payload.data.list) {
       if (!isRecord(position))
         continue
 
       const pair = toText(position.base_symbol)
-      const leverage = toText(position.leverage)
-      const direction = toText(position.position_dir)
+      const leverage = Number(position.leverage) === 0 ? toText(position.cross_leverage_limit) : toText(position.leverage)
+      const side = toText(position.position_dir).toLowerCase()
+      const direction = side === 'buy' ? 'long' : side === 'sell' ? 'short' : side
       const key = `${pair}\u0000${leverage}\u0000${direction}`
 
       if (!pair)
@@ -45,13 +63,13 @@ export function parseTradfiPositionGroups(body: string): CapturedPositionGroup[]
           totalValue: 0,
           weightedEntryPrice: 0,
           sizeUnit: '手',
+          maintenanceMargin: 0,
+          sharedMaintenanceRate,
         }
         groups.set(key, group)
       }
 
       const size = parseFiniteNumber(position.size)
-      const value = parseFiniteNumber(position.value)
-      const margin = parseFiniteNumber(position.margin)
       const entryPrice = parseFiniteNumber(position.entry_price)
       const currentPrice = parseFiniteNumber(position.counterparty_price)
       const unrealisedPnl = parseFiniteNumber(position.unrealized_pnl)
@@ -59,11 +77,7 @@ export function parseTradfiPositionGroups(body: string): CapturedPositionGroup[]
       if (size !== undefined)
         group.totalSize += size
 
-      if (value !== undefined && group.totalValue !== undefined)
-        group.totalValue += value
-
-      if (margin !== undefined && group.totalMargin !== undefined)
-        group.totalMargin += margin
+      addPositionMargin(group, position, position.value)
 
       if (size !== undefined && entryPrice !== undefined) {
         group.pricedSize += size
@@ -90,7 +104,7 @@ export function parseTradfiPositionGroups(body: string): CapturedPositionGroup[]
   }
 }
 
-function getSharedMaintenanceRate(positions: unknown[]): number | undefined {
+function getSharedMaintenanceRate(positions: unknown[], variant: 'tradfi' | 'futures'): number | undefined {
   const first = positions[0]
   if (!isRecord(first))
     return undefined
@@ -101,8 +115,9 @@ function getSharedMaintenanceRate(positions: unknown[]): number | undefined {
 
   const shared = positions.every(p => isRecord(p)
     && p.sub_user === first.sub_user
-    && p.settle === 'USDT'
-    && parseFiniteNumber(p.leverage) === 0
+    && (variant === 'tradfi'
+      ? (p.settle ?? 'USDT') === 'USDT'
+      : p.settle === 'USDT' && parseFiniteNumber(p.leverage) === 0)
     && parseFiniteNumber(p.maintenance_margin_rate) === rate)
   return shared ? rate : undefined
 }
@@ -115,7 +130,7 @@ export function parseFuturesPositionGroups(body: string): CapturedPositionGroup[
 
     const groups = new Map<string, CapturedPositionGroup>()
 
-    const sharedMaintenanceRate = getSharedMaintenanceRate(payload.data)
+    const sharedMaintenanceRate = getSharedMaintenanceRate(payload.data, 'futures')
     for (const position of payload.data) {
       if (!isRecord(position))
         continue
@@ -150,14 +165,6 @@ export function parseFuturesPositionGroups(body: string): CapturedPositionGroup[
       }
 
       const size = parseFiniteNumber(position.qty) ?? parseFiniteNumber(position.size)
-      const rawValue = parseFiniteNumber(position.position_price ?? position.value)
-      const value = rawValue === undefined ? undefined : Math.abs(rawValue)
-      const fee = parseFiniteNumber(position.close_fee ?? position.closing_fee)
-      const feeRate = parseFiniteNumber(position.close_fee_rate)
-      const margin = calculatePositionMargin(value, parseFiniteNumber(leverage), direction.toLowerCase(), fee, feeRate)
-      const maintenance = parseFiniteNumber(position.maintenance_margin)
-      const settlement = toText(position.settle) || 'USDT'
-      const maintenanceMargin = convertMaintenanceMargin(maintenance, settlement, position.settle_index_price)
       const entryPrice = parseFiniteNumber(position.entry_price)
       const markPrice = parseFiniteNumber(position.mark_price)
       const unrealisedPnl = parseFiniteNumber(position.unrealised_pnl)
@@ -165,10 +172,7 @@ export function parseFuturesPositionGroups(body: string): CapturedPositionGroup[
       if (size !== undefined)
         group.totalSize += size
 
-      group.totalValue = addAmounts(group.totalValue, value)
-      group.totalMargin = addAmounts(group.totalMargin, margin)
-      group.maintenanceMargin = addAmounts(group.maintenanceMargin, maintenanceMargin)
-      group.estimatedFee ||= fee === undefined && feeRate === undefined
+      addPositionMargin(group, position, position.position_price ?? position.value)
 
       if (size !== undefined && entryPrice !== undefined) {
         group.pricedSize += size

@@ -1,4 +1,5 @@
 export interface AccountInfo {
+  maintenanceRate?: number
   totalMarginBalance?: number
   totalMaintenanceMargin?: number | null
   totalEquity: number

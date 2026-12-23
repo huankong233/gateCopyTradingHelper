@@ -19,7 +19,7 @@ pnpm dev
 - `pnpm build`：构建可安装的油猴脚本
 - `pnpm lint`：执行 ESLint 检查
 - `pnpm typecheck`：执行 TypeScript 类型检查
-- `pnpm test`：执行合约保证金回归测试
+- `pnpm test`：执行 CFD 与合约保证金回归测试
 - `pnpm check`：依次执行 lint、类型检查、测试和构建
 
 生产构建产物位于 `dist/gate-copy-trading-helper.user.js`。
