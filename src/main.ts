@@ -55,14 +55,10 @@ async function refreshAll(): Promise<void> {
     if (getActiveVariant() !== variant)
       return
 
-    if (positions)
-      positionsCard.updatePositions(positions)
-
-    if (account) {
+    positionsCard.update(positions, account)
+    if (variant === 'tradfi' && account) {
       latestAccount = account
-      positionsCard.updateAccount(account)
-      if (variant === 'tradfi')
-        updateNativeAccountSummary(account)
+      updateNativeAccountSummary(account)
     }
   }
   finally {

@@ -1,4 +1,6 @@
 export interface AccountInfo {
+  totalMarginBalance?: number
+  totalMaintenanceMargin?: number | null
   totalEquity: number
   totalFollowAmount: number
   totalRealizedPnl: number
@@ -11,9 +13,12 @@ export interface CapturedPositionGroup {
   leverage: string
   pair: string
   pricedSize: number
-  totalMargin: number
+  totalMargin: number | undefined
+  maintenanceMargin?: number
+  estimatedFee?: boolean
+  sharedMaintenanceRate?: number
   totalSize: number
-  totalValue: number
+  totalValue: number | undefined
   weightedEntryPrice: number
   sizeUnit: string
   markPrice?: number

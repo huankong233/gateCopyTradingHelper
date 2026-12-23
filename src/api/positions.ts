@@ -1,16 +1,9 @@
 import type { CapturedPositionGroup } from '../types'
 import { FUTURES_POSITIONS_URL, TRADFI_POSITIONS_URL } from '../constants'
+import { addAmounts, calculatePositionMargin, convertMaintenanceMargin, parseFiniteNumber } from './margin'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
-}
-
-function parseFiniteNumber(value: unknown): number | undefined {
-  if (typeof value !== 'number' && typeof value !== 'string')
-    return undefined
-
-  const number = Number(value)
-  return Number.isFinite(number) ? number : undefined
 }
 
 function toText(value: unknown): string {
@@ -66,10 +59,10 @@ export function parseTradfiPositionGroups(body: string): CapturedPositionGroup[]
       if (size !== undefined)
         group.totalSize += size
 
-      if (value !== undefined)
+      if (value !== undefined && group.totalValue !== undefined)
         group.totalValue += value
 
-      if (margin !== undefined)
+      if (margin !== undefined && group.totalMargin !== undefined)
         group.totalMargin += margin
 
       if (size !== undefined && entryPrice !== undefined) {
@@ -86,7 +79,7 @@ export function parseTradfiPositionGroups(body: string): CapturedPositionGroup[]
 
     const groupsList = [...groups.values()]
     for (const group of groupsList) {
-      if (group.unrealisedPnl !== undefined && group.totalMargin > 0)
+      if (group.unrealisedPnl !== undefined && group.totalMargin !== undefined && group.totalMargin > 0)
         group.profitRate = group.unrealisedPnl / group.totalMargin
     }
 
@@ -97,6 +90,23 @@ export function parseTradfiPositionGroups(body: string): CapturedPositionGroup[]
   }
 }
 
+function getSharedMaintenanceRate(positions: unknown[]): number | undefined {
+  const first = positions[0]
+  if (!isRecord(first))
+    return undefined
+
+  const rate = parseFiniteNumber(first.maintenance_margin_rate)
+  if (rate === undefined || rate <= 0)
+    return undefined
+
+  const shared = positions.every(p => isRecord(p)
+    && p.sub_user === first.sub_user
+    && p.settle === 'USDT'
+    && parseFiniteNumber(p.leverage) === 0
+    && parseFiniteNumber(p.maintenance_margin_rate) === rate)
+  return shared ? rate : undefined
+}
+
 export function parseFuturesPositionGroups(body: string): CapturedPositionGroup[] | undefined {
   try {
     const payload: unknown = JSON.parse(body)
@@ -105,13 +115,14 @@ export function parseFuturesPositionGroups(body: string): CapturedPositionGroup[
 
     const groups = new Map<string, CapturedPositionGroup>()
 
+    const sharedMaintenanceRate = getSharedMaintenanceRate(payload.data)
     for (const position of payload.data) {
       if (!isRecord(position))
         continue
 
       const pair = toText(position.market)
       const rawLeverage = toText(position.leverage)
-      const leverage = rawLeverage === '0' || rawLeverage === ''
+      const leverage = Number(rawLeverage) === 0
         ? toText(position.cross_leverage_limit)
         : rawLeverage
       const direction = toText(position.side)
@@ -132,13 +143,21 @@ export function parseFuturesPositionGroups(body: string): CapturedPositionGroup[
           totalValue: 0,
           weightedEntryPrice: 0,
           sizeUnit: '个',
+          maintenanceMargin: 0,
+          sharedMaintenanceRate,
         }
         groups.set(key, group)
       }
 
       const size = parseFiniteNumber(position.qty) ?? parseFiniteNumber(position.size)
-      const value = parseFiniteNumber(position.position_price)
-      const margin = parseFiniteNumber(position.margin)
+      const rawValue = parseFiniteNumber(position.position_price ?? position.value)
+      const value = rawValue === undefined ? undefined : Math.abs(rawValue)
+      const fee = parseFiniteNumber(position.close_fee ?? position.closing_fee)
+      const feeRate = parseFiniteNumber(position.close_fee_rate)
+      const margin = calculatePositionMargin(value, parseFiniteNumber(leverage), direction.toLowerCase(), fee, feeRate)
+      const maintenance = parseFiniteNumber(position.maintenance_margin)
+      const settlement = toText(position.settle) || 'USDT'
+      const maintenanceMargin = convertMaintenanceMargin(maintenance, settlement, position.settle_index_price)
       const entryPrice = parseFiniteNumber(position.entry_price)
       const markPrice = parseFiniteNumber(position.mark_price)
       const unrealisedPnl = parseFiniteNumber(position.unrealised_pnl)
@@ -146,11 +165,10 @@ export function parseFuturesPositionGroups(body: string): CapturedPositionGroup[
       if (size !== undefined)
         group.totalSize += size
 
-      if (value !== undefined)
-        group.totalValue += value
-
-      if (margin !== undefined)
-        group.totalMargin += margin
+      group.totalValue = addAmounts(group.totalValue, value)
+      group.totalMargin = addAmounts(group.totalMargin, margin)
+      group.maintenanceMargin = addAmounts(group.maintenanceMargin, maintenanceMargin)
+      group.estimatedFee ||= fee === undefined && feeRate === undefined
 
       if (size !== undefined && entryPrice !== undefined) {
         group.pricedSize += size
@@ -166,7 +184,7 @@ export function parseFuturesPositionGroups(body: string): CapturedPositionGroup[
 
     const groupsList = [...groups.values()]
     for (const group of groupsList) {
-      if (group.unrealisedPnl !== undefined && group.totalValue > 0) {
+      if (group.unrealisedPnl !== undefined && group.totalValue !== undefined && group.totalValue > 0) {
         const cost = group.totalValue - group.unrealisedPnl
         if (cost > 0)
           group.profitRate = group.unrealisedPnl / cost

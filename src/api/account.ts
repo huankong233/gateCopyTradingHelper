@@ -1,16 +1,25 @@
 import type { AccountInfo } from '../types'
 import { FUTURES_STATISTIC_URL, TRADFI_ACCOUNT_INFO_URL } from '../constants'
+import { addAmounts, convertMaintenanceMargin, parseFiniteNumber } from './margin'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function parseFiniteNumber(value: unknown): number | undefined {
-  if (typeof value !== 'number' && typeof value !== 'string')
-    return undefined
+// null means the currency breakdown is incomplete; undefined means it was not supplied.
+function parseMaintenanceMargin(data: Record<string, unknown>): number | null | undefined {
+  const balances = data.balances ?? data.currencies
+  const entries = isRecord(balances) ? Object.entries(balances) : []
+  let total: number | undefined = 0
+  for (const [key, item] of entries) {
+    if (!isRecord(item))
+      return null
 
-  const number = Number(value)
-  return Number.isFinite(number) ? number : undefined
+    const amount = parseFiniteNumber(item.total_maintenance_margin ?? item.maintenance_margin)
+    const currency = typeof item.currency === 'string' ? item.currency : key
+    total = addAmounts(total, convertMaintenanceMargin(amount, currency, item.index_price))
+  }
+  return entries.length ? total ?? null : parseFiniteNumber(data.total_maintenance_margin ?? data.total_mm)
 }
 
 export function parseTradfiAccountInfo(body: string): AccountInfo | undefined {
@@ -70,6 +79,8 @@ export function parseFuturesAccountInfo(body: string): AccountInfo | undefined {
       totalEquity,
       totalFollowAmount,
       totalRealizedPnl,
+      totalMarginBalance: parseFiniteNumber(payload.data.total_margin_balance ?? payload.data.margin_balance),
+      totalMaintenanceMargin: parseMaintenanceMargin(payload.data),
       totalShareProfit: 0,
       totalUnrealizedPnl: 0,
     }

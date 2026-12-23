@@ -1,5 +1,7 @@
 export type PnlColorMode = 'green-up' | 'red-up'
+export type PositionDisplay = 'value' | 'quantity' | 'both'
 
+const POSITION_DISPLAY_STORAGE_KEY = 'gcth:futures-position-display'
 export const PNL_COLOR_STORAGE_KEY = 'gcth:pnl-color-mode'
 export const REFRESH_INTERVAL_STORAGE_KEY = 'gcth:refresh-interval-ms'
 export const DEFAULT_REFRESH_INTERVAL_MS = 10_000
@@ -27,6 +29,15 @@ export function loadPnlColorMode(): PnlColorMode {
 
 export function savePnlColorMode(mode: PnlColorMode): void {
   writeStorage(PNL_COLOR_STORAGE_KEY, mode)
+}
+
+export function loadPositionDisplay(): PositionDisplay {
+  const mode = readStorage(POSITION_DISPLAY_STORAGE_KEY)
+  return mode === 'quantity' || mode === 'both' ? mode : 'value'
+}
+
+export function savePositionDisplay(mode: PositionDisplay): void {
+  writeStorage(POSITION_DISPLAY_STORAGE_KEY, mode)
 }
 
 export function loadRefreshInterval(): number {
