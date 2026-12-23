@@ -8,7 +8,7 @@ export default defineConfig({
       userscript: {
         'name': 'Gate Copy Trading Helper',
         'namespace': 'https://github.com/huankong233/gateCopyTradingHelper',
-        'version': '0.2.0',
+        'version': '0.3.0',
         'description':
           'Enhance the Gate copy-trading interface with calculation tools.',
         'author': 'huankong233',
